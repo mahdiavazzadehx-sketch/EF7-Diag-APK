@@ -41,31 +41,63 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(16, 24, 39))
         }
         fun text(s: String, size: Float, color: Int = Color.WHITE): TextView =
-            TextView(this).apply { text = s; textSize = size; setTextColor(color); gravity = Gravity.CENTER }
+            TextView(this).apply {
+                text = s
+                textSize = size
+                setTextColor(color)
+                gravity = Gravity.CENTER
+            }
+
         page.addView(text("EF7 DIAG PRO", 26f))
         page.addView(text("سمند EF7 دوگانه‌سوز · Bosch ME7.4.9", 14f, Color.LTGRAY))
         status = text("وضعیت: قطع", 17f, Color.YELLOW)
         page.addView(status)
-        val connect = Button(this).apply { text = "اتصال به OBDII"; setOnClickListener { connectToObd() } }
-        page.addView(connect)
+
+        page.addView(Button(this).apply {
+            text = "اتصال به OBDII"
+            setOnClickListener { connectToObd() }
+        })
+
         values = text("RPM: —     سرعت: — km/h\nدمای آب: — °C     ولتاژ: — V\nدریچه گاز: — %     MAP: — kPa", 18f)
         page.addView(values)
+
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(Button(this).apply { text = "خواندن خطا"; setOnClickListener { send("03") } },
-            LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(Button(this).apply { text = "پاک‌کردن خطا"; setOnClickListener {
-            AlertDialog.Builder(this@MainActivity).setTitle("پاک‌کردن خطاها؟")
-                .setMessage("این کار ممکن است داده‌های Freeze Frame و آمادگی آلایندگی را پاک کند. فقط پس از ثبت کدها ادامه دهید.")
-                .setNegativeButton("انصراف", null).setPositiveButton("پاک کن") { _, _ -> send("04") }.show()
-        }}, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(Button(this).apply {
+            text = "خواندن خطا"
+            setOnClickListener { send("03") }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+
+        row.addView(Button(this).apply {
+            text = "پاک‌کردن خطا"
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("پاک‌کردن خطاها؟")
+                    .setMessage("این کار ممکن است داده‌های Freeze Frame و آمادگی آلایندگی را پاک کند. فقط پس از ثبت کدها ادامه دهید.")
+                    .setNegativeButton("انصراف", null)
+                    .setPositiveButton("پاک کن") { _, _ -> send("04") }
+                    .show()
+            }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+
         page.addView(row)
-        page.addView(Button(this).apply { text = "شروع اطلاعات زنده"; setOnClickListener { startPolling() } })
-        page.addView(Button(this).apply { text = "توقف اطلاعات زنده"; setOnClickListener { polling = false } })
+
+        page.addView(Button(this).apply {
+            text = "شروع اطلاعات زنده"
+            setOnClickListener { startPolling() }
+        })
+
+        page.addView(Button(this).apply {
+            text = "توقف اطلاعات زنده"
+            setOnClickListener { polling = false }
+        })
+
         page.addView(text("گزارش ارتباط", 18f))
         log = text("برای اتصال، ابتدا آداپتور OBDII را از تنظیمات بلوتوث گوشی Pair کنید.", 13f, Color.LTGRAY)
         log.gravity = Gravity.START
         page.addView(log)
+
         page.addView(text("این نسخه اولیه از PIDهای استاندارد OBD-II استفاده می‌کند. قابلیت‌های اختصاصی CNG، ABS، ایربگ و کدگذاری هنوز پیاده‌سازی نشده‌اند.", 12f, Color.YELLOW))
+
         scroll.addView(page)
         setContentView(scroll)
     }
@@ -74,40 +106,87 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 31 &&
             checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(
-                arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN), 77)
+                arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN), 77
+            )
         }
     }
 
     private fun connectToObd() {
         if (Build.VERSION.SDK_INT >= 31 &&
             checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            requestBtPermission(); return
+            requestBtPermission()
+            return
         }
+
         thread {
             try {
                 val btAdapter = adapter ?: throw Exception("بلوتوث در این گوشی پشتیبانی نمی‌شود.")
+
                 val device: BluetoothDevice = btAdapter.bondedDevices.firstOrNull {
                     it.name?.contains("OBDII", true) == true
-                } ?: throw Exception("دستگاه Pairشده‌ای با نام OBDII پیدا نشد. ابتدا از تنظیمات بلوتوث Pair کنید.")
+                } ?: throw Exception("دستگاه Pairشده‌ای با نام OBDII پیدا نشد.")
+
                 runOnUiThread { status.text = "در حال اتصال به ${device.name}..." }
                 btAdapter.cancelDiscovery()
-                val s = try {
-                    device.createRfcommSocketToServiceRecord(spp).also { it.connect() }
-                } catch (secureError: Exception) {
+
+                val errors = mutableListOf<String>()
+                var connected: BluetoothSocket? = null
+
+                try {
+                    connected = device.createRfcommSocketToServiceRecord(spp).also {
+                        it.connect()
+                    }
+                } catch (e: Exception) {
+                    errors.add("RFCOMM امن: ${e.message ?: "ناموفق"}")
+                }
+
+                if (connected == null) {
                     try {
-                        device.createInsecureRfcommSocketToServiceRecord(spp).also { it.connect() }
-                    } catch (insecureError: Exception) {
-                        throw Exception(
-                            "اتصال RFCOMM برقرار نشد. روش امن: ${secureError.message ?: "ناموفق"}؛ روش جایگزین: ${insecureError.message ?: "ناموفق"}"
-                        )
+                        connected = device.createInsecureRfcommSocketToServiceRecord(spp).also {
+                            it.connect()
+                        }
+                    } catch (e: Exception) {
+                        errors.add("RFCOMM غیرامن: ${e.message ?: "ناموفق"}")
                     }
                 }
-                socket = s; input = s.inputStream; output = s.outputStream
+
+                if (connected == null) {
+                    try {
+                        val method = device.javaClass.getMethod(
+                            "createRfcommSocket",
+                            Int::class.javaPrimitiveType!!
+                        )
+                        val fallback = method.invoke(device, 1) as BluetoothSocket
+                        fallback.connect()
+                        connected = fallback
+                    } catch (e: Exception) {
+                        errors.add("کانال ۱: ${e.cause?.message ?: e.message ?: "ناموفق"}")
+                    }
+                }
+
+                val s = connected ?: throw Exception(
+                    "همه روش‌های اتصال ناموفق بودند: " + errors.joinToString(" | ")
+                )
+
+                socket = s
+                input = s.inputStream
+                output = s.outputStream
+
                 val init = listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")
                 init.forEach { command(it) }
-                runOnUiThread { status.text = "متصل به OBDII"; status.setTextColor(Color.GREEN); append("اتصال بلوتوث کلاسیک برقرار شد.") }
+
+                runOnUiThread {
+                    status.text = "متصل به OBDII"
+                    status.setTextColor(Color.GREEN)
+                    append("اتصال بلوتوث برقرار شد.")
+                }
+
             } catch (e: Exception) {
-                runOnUiThread { status.text = "اتصال ناموفق"; status.setTextColor(Color.RED); append(e.message ?: "خطای نامشخص") }
+                runOnUiThread {
+                    status.text = "اتصال ناموفق"
+                    status.setTextColor(Color.RED)
+                    append(e.message ?: "خطای نامشخص")
+                }
                 try { socket?.close() } catch (_: Exception) {}
             }
         }
@@ -116,10 +195,13 @@ class MainActivity : Activity() {
     private fun command(cmd: String): String {
         val out = output ?: throw Exception("ابتدا متصل شوید")
         val inp = input ?: throw Exception("جریان ورودی آماده نیست")
+
         out.write((cmd + "\r").toByteArray())
         out.flush()
+
         val result = StringBuilder()
         val end = System.currentTimeMillis() + 1800
+
         while (System.currentTimeMillis() < end) {
             if (inp.available() > 0) {
                 val b = inp.read()
@@ -127,6 +209,7 @@ class MainActivity : Activity() {
                 if (b == 62) break
             } else Thread.sleep(25)
         }
+
         return result.toString().replace("\r", " ").trim()
     }
 
@@ -135,17 +218,25 @@ class MainActivity : Activity() {
             try {
                 val r = command(cmd)
                 runOnUiThread { append("$cmd  →  $r") }
-            } catch (e: Exception) { runOnUiThread { append(e.message ?: "خطا") } }
+            } catch (e: Exception) {
+                runOnUiThread { append(e.message ?: "خطا") }
+            }
         }
     }
 
     @Volatile private var polling = false
+
     private fun startPolling() {
-        if (socket == null) { append("ابتدا به OBDII متصل شوید."); return }
+        if (socket == null) {
+            append("ابتدا به OBDII متصل شوید.")
+            return
+        }
         if (polling) return
+
         polling = true
         thread {
             val pids = listOf("010C", "010D", "0105", "0142", "0111", "010B")
+
             while (polling) {
                 try {
                     val raw = pids.associateWith { command(it) }
@@ -155,8 +246,13 @@ class MainActivity : Activity() {
                     val volts = voltage(raw["0142"] ?: "")
                     val throttle = decode(raw["0111"] ?: "", 1) { a, _ -> (a * 100 / 255).toString() }
                     val map = decode(raw["010B"] ?: "", 1) { a, _ -> a.toString() }
-                    runOnUiThread { values.text = "RPM: $rpm     سرعت: $speed km/h\nدمای آب: $temp °C     ولتاژ: $volts V\nدریچه گاز: $throttle %     MAP: $map kPa" }
-                } catch (e: Exception) { runOnUiThread { append("خطای خواندن: ${e.message}") } }
+
+                    runOnUiThread {
+                        values.text = "RPM: $rpm     سرعت: $speed km/h\nدمای آب: $temp °C     ولتاژ: $volts V\nدریچه گاز: $throttle %     MAP: $map kPa"
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { append("خطای خواندن: ${e.message}") }
+                }
                 Thread.sleep(900)
             }
         }
@@ -178,7 +274,9 @@ class MainActivity : Activity() {
         return String.format("%.1f", hex.substring(i + 4, i + 8).toInt(16) / 1000.0)
     }
 
-    private fun append(s: String) { log.text = (log.text.toString() + "\n" + s).takeLast(5000) }
+    private fun append(s: String) {
+        log.text = (log.text.toString() + "\n" + s).takeLast(5000)
+    }
 
     override fun onDestroy() {
         polling = false

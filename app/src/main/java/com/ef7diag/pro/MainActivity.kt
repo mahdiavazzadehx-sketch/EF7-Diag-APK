@@ -112,7 +112,94 @@ class MainActivity : Activity() {
     }
 
     
+    private fun connectToObd() {
+        if (Build.VERSION.SDK_INT >= 31 &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            requestBtPermission()
+            return
+        }
 
+        thread {
+            try {
+                try { socket?.close() } catch (_: Exception) {}
+                socket = null
+                input = null
+                output = null
+
+                val btAdapter = adapter ?: throw Exception("بلوتوث پشتیبانی نمی‌شود.")
+                val device = btAdapter.bondedDevices.firstOrNull {
+                    it.name?.contains("OBDII", true) == true
+                } ?: throw Exception("دستگاه OBDII پیدا نشد.")
+
+                runOnUiThread {
+                    status.text = "در حال اتصال..."
+                    status.setTextColor(Color.YELLOW)
+                }
+
+                btAdapter.cancelDiscovery()
+                Thread.sleep(700)
+
+                val errors = mutableListOf<String>()
+                var connected: BluetoothSocket? = null
+
+                fun tryConnect(label: String, createSocket: () -> BluetoothSocket) {
+                    if (connected != null) return
+                    var candidate: BluetoothSocket? = null
+                    try {
+                        candidate = createSocket()
+                        candidate.connect()
+                        connected = candidate
+                    } catch (e: Exception) {
+                        try { candidate?.close() } catch (_: Exception) {}
+                        errors.add("$label: ${e.message ?: "ناموفق"}")
+                        Thread.sleep(500)
+                    }
+                }
+
+                tryConnect("RFCOMM امن") {
+                    device.createRfcommSocketToServiceRecord(spp)
+                }
+                tryConnect("RFCOMM غیرامن") {
+                    device.createInsecureRfcommSocketToServiceRecord(spp)
+                }
+                tryConnect("کانال ۱") {
+                    val method = device.javaClass.getMethod(
+                        "createRfcommSocket",
+                        Int::class.javaPrimitiveType!!
+                    )
+                    method.invoke(device, 1) as BluetoothSocket
+                }
+
+                val s = connected ?: throw Exception(
+                    "همه روش‌ها ناموفق بودند: " + errors.joinToString(" | ")
+                )
+
+                socket = s
+                input = s.inputStream
+                output = s.outputStream
+
+                listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")
+                    .forEach { command(it) }
+
+                runOnUiThread {
+                    status.text = "متصل به OBDII"
+                    status.setTextColor(Color.GREEN)
+                    append("اتصال بلوتوث برقرار شد.")
+                }
+
+            } catch (e: Exception) {
+                try { socket?.close() } catch (_: Exception) {}
+                socket = null
+                input = null
+                output = null
+                runOnUiThread {
+                    status.text = "اتصال ناموفق"
+                    status.setTextColor(Color.RED)
+                    append(e.message ?: "خطای نامشخص")
+                }
+            }
+        }
+    }
     private fun command(cmd: String): String {
         val out = output ?: throw Exception("ابتدا متصل شوید")
         val inp = input ?: throw Exception("جریان ورودی آماده نیست")

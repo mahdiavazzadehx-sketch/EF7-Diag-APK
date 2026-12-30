@@ -127,10 +127,10 @@ class MainActivity : Activity() {
                 output = null
 
                 val btAdapter = adapter ?: throw Exception("بلوتوث پشتیبانی نمی‌شود.")
-                val device = btAdapter.bondedDevices.firstOrNull {
-                    it.name?.contains("OBDII", true) == true
-                } ?: throw Exception("دستگاه OBDII پیدا نشد.")
-
+                
+val device = btAdapter.bondedDevices.firstOrNull {
+    it.name?.contains("OBDII", true) == true
+} ?: throw Exception("دستگاه OBDII پیدا نشد.")
                 runOnUiThread {
                     status.text = "در حال اتصال..."
                     status.setTextColor(Color.YELLOW)

@@ -256,7 +256,7 @@ val device = btAdapter.bondedDevices.firstOrNull {
                     val map = decode(raw["010B"] ?: "", 1) { a, _ -> a.toString() }
 val batteryVoltage = adapterVoltage(command("ATRV"))
                     runOnUiThread {
-                        values.text = "RPM: $rpm     سرعت: $speed km/h\nدمای آب: $temp °C     ولتاژ: batteryVoltage V\nدریچه گاز: $throttle %     MAP: $map kPa"
+                        values.text = "RPM: $rpm     سرعت: $speed km/h\nدمای آب: $temp °C     ولتاژ: $batteryVoltage V\nدریچه گاز: $throttle %     MAP: $map kPa"
                     }
                 } catch (e: Exception) {
                     runOnUiThread { append("خطای خواندن: ${e.message}") }

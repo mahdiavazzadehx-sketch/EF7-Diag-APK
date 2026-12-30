@@ -34,72 +34,179 @@ class MainActivity : Activity() {
     }
 
     private fun buildUi() {
-        val scroll = ScrollView(this)
-        val page = LinearLayout(this).apply {
+    val navy = Color.rgb(13, 24, 40)
+    val panel = Color.rgb(25, 42, 62)
+    val blue = Color.rgb(35, 145, 230)
+    val white = Color.WHITE
+    val gray = Color.LTGRAY
+    val green = Color.rgb(45, 210, 145)
+
+    val scroll = ScrollView(this)
+    scroll.setBackgroundColor(navy)
+
+    val page = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(20, 24, 20, 24)
+    }
+
+    fun label(
+        value: String,
+        size: Float,
+        color: Int = white
+    ) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+        gravity = Gravity.CENTER
+    }
+
+    fun card(): LinearLayout {
+        return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 28, 24, 24)
-            setBackgroundColor(Color.rgb(16, 24, 39))
+            setPadding(16, 16, 16, 16)
+            setBackgroundColor(panel)
         }
-        fun text(s: String, size: Float, color: Int = Color.WHITE): TextView =
-            TextView(this).apply {
-                text = s
-                textSize = size
-                setTextColor(color)
-                gravity = Gravity.CENTER
-            }
+    }
 
-        page.addView(text("EF7 DIAG PRO", 26f))
-        page.addView(text("سمند EF7 دوگانه‌سوز · Bosch ME7.4.9", 14f, Color.LTGRAY))
-        status = text("وضعیت: قطع", 17f, Color.YELLOW)
-        page.addView(status)
+    fun addSpace(height: Int = 12) {
+        page.addView(
+            android.view.View(this),
+            LinearLayout.LayoutParams(
+                1,
+                height
+            )
+        )
+    }
 
-        page.addView(Button(this).apply {
-            text = "اتصال به OBDII"
-            setOnClickListener { connectToObd() }
-        })
+    page.addView(label("EF7 DIAG PRO", 28f, blue))
+    page.addView(
+        label("PROFESSIONAL VEHICLE DIAGNOSTICS", 11f, gray)
+    )
+    addSpace(6)
+    page.addView(
+        label("سمند EF7 دوگانه‌سوز | Bosch ME7.4.9", 14f)
+    )
 
-        values = text("RPM: —     سرعت: — km/h\nدمای آب: — °C     ولتاژ: — V\nدریچه گاز: — %     MAP: — kPa", 18f)
-        page.addView(values)
+    addSpace()
 
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(Button(this).apply {
+    val connectionCard = card()
+    connectionCard.addView(
+        label("وضعیت ارتباط با ECU", 16f)
+    )
+
+    status = label("● قطع ارتباط", 17f, Color.YELLOW)
+    connectionCard.addView(status)
+
+    val connectButton = Button(this).apply {
+        text = "اتصال به دستگاه OBDII"
+        setBackgroundColor(blue)
+        setTextColor(white)
+        setOnClickListener { connectToObd() }
+    }
+    connectionCard.addView(connectButton)
+    page.addView(connectionCard)
+
+    addSpace()
+
+    val dataCard = card()
+    dataCard.addView(
+        label("اطلاعات زنده موتور", 20f, blue)
+    )
+
+    addSpace(8)
+
+    values = label(
+        "RPM: —\nسرعت: — km/h\nدمای آب: — °C\nولتاژ باتری: — V\nدریچه گاز: — %\nMAP: — kPa",
+        18f
+    )
+    dataCard.addView(values)
+    page.addView(dataCard)
+
+    addSpace()
+
+    val diagnosticCard = card()
+    diagnosticCard.addView(
+        label("بخش عیب‌یابی ECU", 19f, blue)
+    )
+
+    val errorRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+    }
+
+    errorRow.addView(
+        Button(this).apply {
             text = "خواندن خطا"
             setOnClickListener { send("03") }
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+        },
+        LinearLayout.LayoutParams(0, -2, 1f)
+    )
 
-        row.addView(Button(this).apply {
+    errorRow.addView(
+        Button(this).apply {
             text = "پاک‌کردن خطا"
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("پاک‌کردن خطاها؟")
-                    .setMessage("این کار ممکن است داده‌های Freeze Frame و آمادگی آلایندگی را پاک کند. فقط پس از ثبت کدها ادامه دهید.")
+                    .setMessage(
+                        "این کار ممکن است داده‌های Freeze Frame و آمادگی آلایندگی را پاک کند. ابتدا کدها را ثبت کنید."
+                    )
                     .setNegativeButton("انصراف", null)
-                    .setPositiveButton("پاک کن") { _, _ -> send("04") }
+                    .setPositiveButton("پاک کن") { _, _ ->
+                        send("04")
+                    }
                     .show()
             }
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+        },
+        LinearLayout.LayoutParams(0, -2, 1f)
+    )
 
-        page.addView(row)
+    diagnosticCard.addView(errorRow)
 
-        page.addView(Button(this).apply {
+    diagnosticCard.addView(
+        Button(this).apply {
             text = "شروع اطلاعات زنده"
             setOnClickListener { startPolling() }
-        })
+        }
+    )
 
-        page.addView(Button(this).apply {
+    diagnosticCard.addView(
+        Button(this).apply {
             text = "توقف اطلاعات زنده"
             setOnClickListener { polling = false }
-        })
+        }
+    )
 
-        page.addView(text("گزارش ارتباط", 18f))
-        log = text("برای اتصال، ابتدا آداپتور OBDII را از تنظیمات بلوتوث گوشی Pair کنید.", 13f, Color.LTGRAY)
-        log.gravity = Gravity.START
-        page.addView(log)
+    page.addView(diagnosticCard)
 
-        page.addView(text("این نسخه اولیه از PIDهای استاندارد OBD-II استفاده می‌کند. قابلیت‌های اختصاصی CNG، ABS، ایربگ و کدگذاری هنوز پیاده‌سازی نشده‌اند.", 12f, Color.YELLOW))
+    addSpace()
 
-        scroll.addView(page)
-        setContentView(scroll)
+    val logCard = card()
+    logCard.addView(
+        label("گزارش ارتباط و خطاها", 17f, blue)
+    )
+
+    log = label(
+        "برای شروع، به دستگاه OBDII متصل شوید.",
+        13f,
+        gray
+    )
+    log.gravity = Gravity.START
+    logCard.addView(log)
+
+    page.addView(logCard)
+
+    addSpace()
+
+    page.addView(
+        label(
+            "EF7 DIAG PRO | نسخه آزمایشی",
+            12f,
+            gray
+        )
+    )
+
+    scroll.addView(page)
+    setContentView(scroll)
     }
 
     private fun requestBtPermission() {

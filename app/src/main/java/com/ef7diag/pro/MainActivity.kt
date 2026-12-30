@@ -129,7 +129,7 @@ class MainActivity : Activity() {
                 val btAdapter = adapter ?: throw Exception("بلوتوث پشتیبانی نمی‌شود.")
                 
 val device = btAdapter.bondedDevices.firstOrNull {
-    it.name?.contains("OBDII", true) == true
+    it.address.equals("00:10:CC:4F:36:03", true)
 } ?: throw Exception("دستگاه OBDII پیدا نشد.")
                 runOnUiThread {
                     status.text = "در حال اتصال..."

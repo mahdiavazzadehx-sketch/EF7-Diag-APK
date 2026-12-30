@@ -26,6 +26,38 @@ jobs:
           unzip -o EF7DiagPro_Android_Source_Ready.zip -d .
           cp /tmp/ef7fix/MainActivity.kt app/src/main/java/com/ef7diag/pro/MainActivity.kt
 
+      - name: Set app icon
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          icon = Path("file_00000000c41092109fc087ccc77a9eb6.png")
+          manifest = Path("app/src/main/AndroidManifest.xml")
+
+          if not icon.exists():
+              raise SystemExit("Icon image not found")
+          if not manifest.exists():
+              raise SystemExit("AndroidManifest.xml not found")
+
+          target = Path("app/src/main/res/drawable-nodpi/ef7diag_icon.png")
+          target.parent.mkdir(parents=True, exist_ok=True)
+          target.write_bytes(icon.read_bytes())
+
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          ns = "{http://schemas.android.com/apk/res/android}"
+
+          app = root.find("application")
+          if app is None:
+              raise SystemExit("Application tag not found")
+
+          app.set(ns + "icon", "@drawable/ef7diag_icon")
+          app.set(ns + "roundIcon", "@drawable/ef7diag_icon")
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          PY
+
       - name: Set Java and Kotlin target
         run: |
           python3 - <<'PY'

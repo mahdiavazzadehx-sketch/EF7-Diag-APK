@@ -254,9 +254,9 @@ val device = btAdapter.bondedDevices.firstOrNull {
                     val volts = voltage(raw["0142"] ?: "")
                     val throttle = decode(raw["0111"] ?: "", 1) { a, _ -> (a * 100 / 255).toString() }
                     val map = decode(raw["010B"] ?: "", 1) { a, _ -> a.toString() }
-
+val batteryVoltage = adapterVoltage(command("ATRV"))
                     runOnUiThread {
-                        values.text = "RPM: $rpm     سرعت: $speed km/h\nدمای آب: $temp °C     ولتاژ: $volts V\nدریچه گاز: $throttle %     MAP: $map kPa"
+                        values.text = "RPM: $rpm     سرعت: $speed km/h\nدمای آب: $temp °C     ولتاژ: batteryVoltage V\nدریچه گاز: $throttle %     MAP: $map kPa"
                     }
                 } catch (e: Exception) {
                     runOnUiThread { append("خطای خواندن: ${e.message}") }
@@ -281,7 +281,10 @@ val device = btAdapter.bondedDevices.firstOrNull {
         if (i < 0 || hex.length < i + 8) return "—"
         return String.format("%.1f", hex.substring(i + 4, i + 8).toInt(16) / 1000.0)
     }
-
+private fun adapterVoltage(s: String): String {
+    val v = Regex("""\d+(\.\d+)?""").find(s)?.value
+    return v ?: "—"
+}
     private fun append(s: String) {
         log.text = (log.text.toString() + "\n" + s).takeLast(5000)
     }
